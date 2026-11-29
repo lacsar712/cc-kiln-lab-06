@@ -53,7 +53,7 @@ async function boot() {
     ])));
   }
   app.innerHTML="";
-  app.append(el("h2",{text:"窑规门槛"}), el("p",{className:"hint", text:"峰值、色差、硬度、窑位互斥、旁路禁贯验等开关。"}), msg, box);
+  app.append(el("h2",{text:"窑规门槛"}), el("p",{className:"hint", text:"峰值、色差、硬度、窑位互斥、旁路禁贯验等开关。「最高色差」被色差扫描闸引用：超阈首扫自动入旁路匣并改态，拒回刷拒复扫。"}), msg, box);
   await reload();
 }
 boot().catch((e)=>{document.getElementById("app").textContent=e.message;});

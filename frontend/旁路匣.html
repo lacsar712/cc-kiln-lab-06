@@ -45,16 +45,58 @@ async function boot() {
     el("label", {}, ["原因", el("input", { id: "原因", value: "裂纹" })]),
     el("label", {}, ["备注", el("input", { id: "备注" })]),
   ]);
+  // kiln-06 色差扫描闸：超阈首扫自动入旁路匣并改态
+  const 扫选 = el("select", { id: "扫入窑" }, 可选.map((r)=>el("option",{value:r.编号, text:`${r.编号} ${r.窑位}`})));
+  const 扫form = el("div", { className: "form" }, [
+    el("label", {}, ["扫描入窑批", 扫选]),
+    el("label", {}, ["实测色差", el("input", { id: "色差", type: "number", step: "0.01", value: "3.2" })]),
+  ]);
+  const 详情板 = el("div", { className: "card" });
+  const 快照板 = el("div");
   const box = el("div");
+  async function 展详情(入窑编号) {
+    // 分册读：匣行枚举与色差快照各自独立请求，禁同次联查
+    const [匣行, 快照] = await Promise.all([
+      api(`/api/旁路/${入窑编号}/匣行`),
+      api(`/api/色差扫描/${入窑编号}`).catch(() => null),
+    ]);
+    详情板.innerHTML = "";
+    详情板.append(
+      el("h3", { text: `匣行详情 · ${入窑编号}` }),
+      table(["编号","原因","状态","入匣于"], 匣行.map((r)=>[r.编号, r.原因, chip(r.状态), r.入匣于])),
+    );
+    if (快照) {
+      详情板.append(
+        el("h3", { text: "色差快照（首扫入匣集）" }),
+        table(
+          ["入窑编号","实测色差","色差上限","原因","匣编号","扫于"],
+          [[快照.入窑编号, String(快照.色差), String(快照.色差上限), 快照.原因, 快照.匣编号, 快照.扫于]],
+        ),
+      );
+    }
+  }
   async function reload() {
-    const rows = await api("/api/旁路");
+    const [rows, 快照集] = await Promise.all([api("/api/旁路"), api("/api/色差扫描")]);
     box.innerHTML="";
-    box.append(table(["编号","入窑","原因","状态","入匣于"], rows.map((r)=>[r.编号,r.入窑编号,r.原因,chip(r.状态),r.入匣于])));
+    const tbody行 = rows.map((r)=>[
+      r.编号, r.入窑编号, r.原因, chip(r.状态), r.入匣于,
+      el("button",{className:"btn", text:"详情", onclick: ()=>展详情(r.入窑编号)}),
+    ]);
+    box.append(table(["编号","入窑","原因","状态","入匣于","面板"], tbody行));
+    快照板.innerHTML="";
+    快照板.append(
+      el("h2",{text:"色差超阈首扫入匣集（窑火快照簿）"}),
+      table(
+        ["入窑编号","实测色差","色差上限","入匣原因","匣编号","扫于"],
+        快照集.map((s)=>[s.入窑编号, String(s.色差), String(s.色差上限), s.原因, s.匣编号, s.扫于]),
+      ),
+    );
+    if (rows.length) 展详情(rows[0].入窑编号);
   }
   app.innerHTML="";
   app.append(el("h2",{text:"裂窑旁路匣"}), form,
     el("div",{className:"row"},[
-      el("button",{className:"btn primary", text:"入匣", onclick: async ()=>{
+      el("button",{className:"btn primary", text:"手工入匣", onclick: async ()=>{
         try{
           await api("/api/旁路",{method:"POST", body: JSON.stringify({
             编号: 编号.value, 入窑编号: 入窑编号.value, 原因: 原因.value, 备注: 备注.value,
@@ -63,10 +105,23 @@ async function boot() {
         }catch(e){ msg.className="err"; msg.textContent=e.message; }
       }}),
       el("button",{className:"btn", text:"夹具·色差旁路", onclick: async ()=>{
-        try{ await api("/api/夹具/色差旁路",{method:"POST",body:"{}"}); msg.className="okmsg"; msg.textContent="夹具旁路完成"; reload(); }
+        try{ await api("/api/夹具/色差旁路",{method:"POST",body:"{}"}); msg.className="okmsg"; msg.textContent="夹具色差扫描已自动入匣"; reload(); }
         catch(e){ msg.className="err"; msg.textContent=e.message; }
       }}),
-    ]), msg, box);
+    ]),
+    el("h2",{text:"色差扫描闸（超阈自动入旁路匣并改态）"}), 扫form,
+    el("div",{className:"row"},[
+      el("button",{className:"btn primary", text:"提交色差扫描", onclick: async ()=>{
+        try{
+          const r = await api("/api/色差扫描",{method:"POST", body: JSON.stringify({
+            入窑编号: 扫入窑.value, 色差: Number(色差.value),
+          })});
+          msg.className="okmsg";
+          msg.textContent = r.入匣 ? `已自动入旁路匣：${r.原因}` : `未超阈放行：${r.原因}`;
+          reload();
+        }catch(e){ msg.className="err"; msg.textContent=e.message; }
+      }}),
+    ]), msg, 详情板, box, 快照板);
   await reload();
 }
 boot().catch((e)=>{document.getElementById("app").textContent=e.message;});

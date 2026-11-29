@@ -8,7 +8,7 @@ from app.db import 夹具目录
 from app.services import 入窑 as 入窑服
 from app.services import 坯批 as 坯批服
 from app.services import 工艺 as 工艺服
-from app.services import 旁路 as 旁路服
+from app.services import 色差扫描 as 色差扫描服
 
 
 def _读(名: str) -> dict:
@@ -28,14 +28,15 @@ def 装正常() -> dict:
 
 
 def 造色差旁路() -> dict:
+    """夹具：装载后经色差扫描闸自动入旁路匣（超阈不得继续亮合格）。"""
     data = _读("入窑样例_色差旁路.json")
     if not 坯批服.详情(data["坯批编号"]):
         坯批服.新建(data["坯批"])
     if not 工艺服.详情(data["工艺编号"]):
         工艺服.新建(data["工艺"])
     批 = 入窑服.装载(data["装载"])
-    匣 = 旁路服.入匣(data["旁路"])
-    return {"入窑": 批, "旁路": 匣}
+    扫果 = 色差扫描服.扫描(data["色差扫描"])
+    return {"入窑": 批, "色差扫描": 扫果}
 
 
 def 造峰值不足() -> dict:

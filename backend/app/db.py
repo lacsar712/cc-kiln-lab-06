@@ -68,6 +68,19 @@ CREATE TABLE IF NOT EXISTS 旁路匣 (
   备注 TEXT NOT NULL DEFAULT '',
   FOREIGN KEY (入窑编号) REFERENCES 入窑批(编号)
 );
+-- kiln-06 方案甲：同入窑编号有效匣行唯一，钉死双扫双匣粉饰
+CREATE UNIQUE INDEX IF NOT EXISTS idx_旁路匣_入窑唯一
+  ON 旁路匣(入窑编号) WHERE 状态!='已作废';
+-- kiln-06 方案甲：色差窑火快照表，主键=入窑编号（入窑与匣同键），拒回刷拒复扫
+CREATE TABLE IF NOT EXISTS 色差扫描 (
+  入窑编号 TEXT PRIMARY KEY,
+  色差 REAL NOT NULL,
+  色差上限 REAL NOT NULL,
+  原因 TEXT NOT NULL,
+  匣编号 TEXT NOT NULL,
+  扫于 TEXT NOT NULL,
+  FOREIGN KEY (入窑编号) REFERENCES 入窑批(编号)
+);
 CREATE TABLE IF NOT EXISTS 出窑检 (
   编号 TEXT PRIMARY KEY,
   入窑编号 TEXT NOT NULL,

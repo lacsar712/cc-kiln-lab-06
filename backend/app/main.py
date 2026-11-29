@@ -22,6 +22,7 @@ from app.services import 目录 as 目录服
 from app.services import 窑位 as 窑位服
 from app.services import 硬度尺 as 硬度尺服
 from app.services import 报表 as 报表服
+from app.services import 色差扫描 as 色差扫描服
 
 静态目录 = Path(__file__).resolve().parent / "static"
 COOKIE = "kiln_session"
@@ -254,6 +255,15 @@ def api_旁路列表():
     return jsonify(旁路服.列表())
 
 
+@app.get("/api/旁路/<lid>/匣行")
+def api_旁路匣行(lid: str):
+    """旁路面板详情：按入窑编号枚举有效匣行（分册读，不联入窑簿）。"""
+    err = _护()
+    if err:
+        return err
+    return jsonify(旁路服.列匣(lid))
+
+
 @app.post("/api/旁路")
 def api_旁路入匣():
     err = _护()
@@ -261,6 +271,37 @@ def api_旁路入匣():
         return err
     try:
         return jsonify(旁路服.入匣(request.get_json(silent=True) or {}))
+    except ValueError as exc:
+        return jsonify({"错误": str(exc)}), 400
+
+
+@app.get("/api/色差扫描")
+def api_色差快照集():
+    """方案甲读面：首扫入匣集（快照簿），与正式贯验簿分册。"""
+    err = _护()
+    if err:
+        return err
+    return jsonify(色差扫描服.首扫入匣集())
+
+
+@app.get("/api/色差扫描/<lid>")
+def api_色差快照(lid: str):
+    err = _护()
+    if err:
+        return err
+    row = 色差扫描服.快照详情(lid)
+    if not row:
+        return jsonify({"错误": "无快照"}), 404
+    return jsonify(row)
+
+
+@app.post("/api/色差扫描")
+def api_色差扫描():
+    err = _护()
+    if err:
+        return err
+    try:
+        return jsonify(色差扫描服.扫描(request.get_json(silent=True) or {}))
     except ValueError as exc:
         return jsonify({"错误": str(exc)}), 400
 

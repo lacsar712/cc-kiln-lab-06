@@ -1,6 +1,7 @@
 """裂窑旁路匣：色差/裂纹/峰值异常入匣，禁再贯验。"""
 from __future__ import annotations
 
+import sqlite3
 from datetime import datetime
 
 from app.db import 连接, 初始化库
@@ -27,6 +28,20 @@ def 详情(编号: str) -> dict | None:
         conn.close()
 
 
+def 列匣(入窑编号: str) -> list[dict]:
+    """分册枚举：按入窑编号列全部有效匣行，双行粉饰在此可被读出。"""
+    conn = 连接()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM 旁路匣 WHERE 入窑编号=? AND 状态!='已作废' "
+            "ORDER BY 入匣于",
+            (入窑编号,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
 def 入匣(payload: dict) -> dict:
     编号 = str(payload.get("编号") or "").strip()
     入窑编号 = str(payload.get("入窑编号") or "").strip()
@@ -39,15 +54,22 @@ def 入匣(payload: dict) -> dict:
         raise ValueError("入窑批不存在")
     if 批["状态"] in {"旁路", "已出"}:
         raise ValueError(f"入窑批状态不可再入匣：{批['状态']}")
+    if 是否已旁路(入窑编号):
+        raise ValueError("该入窑批已有有效旁路匣行，禁重复入匣")
     conn = 连接()
     try:
         if conn.execute("SELECT 1 FROM 旁路匣 WHERE 编号=?", (编号,)).fetchone():
             raise ValueError("旁路编号已存在")
         现 = datetime.now().isoformat(timespec="seconds")
-        conn.execute(
-            "INSERT INTO 旁路匣(编号,入窑编号,原因,入匣于,状态,备注) VALUES (?,?,?,?,?,?)",
-            (编号, 入窑编号, 原因, 现, "待处置", 备注),
-        )
+        try:
+            conn.execute(
+                "INSERT INTO 旁路匣(编号,入窑编号,原因,入匣于,状态,备注) "
+                "VALUES (?,?,?,?,?,?)",
+                (编号, 入窑编号, 原因, 现, "待处置", 备注),
+            )
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            raise ValueError("该入窑批已有有效旁路匣行，禁重复入匣")
         conn.execute("UPDATE 入窑批 SET 状态=? WHERE 编号=?", ("旁路", 入窑编号))
         conn.execute(
             "UPDATE 坯批 SET 状态=? WHERE 编号=?", ("旁路", 批["坯批编号"])

@@ -13,6 +13,7 @@ def 水位() -> dict:
 
         在窑 = _c("SELECT COUNT(*) FROM 入窑批 WHERE 状态 IN ('在窑','待检')")
         旁路 = _c("SELECT COUNT(*) FROM 旁路匣 WHERE 状态='待处置'")
+        色差超阈 = _c("SELECT COUNT(*) FROM 色差扫描")
         已出 = _c("SELECT COUNT(*) FROM 出窑检")
         待装 = _c("SELECT COUNT(*) FROM 坯批 WHERE 状态='待装'")
         启用工艺 = _c("SELECT COUNT(*) FROM 工艺曲线 WHERE 状态='启用'")
@@ -24,10 +25,11 @@ def 水位() -> dict:
             "待装坯批": 待装,
             "在窑批": 在窑,
             "旁路待处置": 旁路,
+            "色差超阈入匣": 色差超阈,
             "已出窑检": 已出,
             "启用工艺": 启用工艺,
             "窑位占用": [dict(r) for r in 窑位行],
-            "齐套灯": "绿" if 旁路 == 0 else "琥珀",
+            "齐套灯": "绿" if (旁路 == 0 and 色差超阈 == 0) else "琥珀",
         }
     finally:
         conn.close()

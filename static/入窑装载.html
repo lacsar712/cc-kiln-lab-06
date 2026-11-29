@@ -70,7 +70,9 @@ async function boot() {
     }}),
   ]);
   app.innerHTML="";
-  app.append(el("h2",{text:"入窑装载"}), form,
+  app.append(el("h2",{text:"入窑装载"}),
+    el("p",{className:"hint", text:"装载后色差超阈者由旁路匣页「色差扫描闸」首扫自动入匣改态，合格窗口不再对超阈泥坯敞开。"}),
+    form,
     el("button",{className:"btn primary", text:"装载入窑", onclick: async ()=>{
       try{
         await api("/api/入窑",{method:"POST", body: JSON.stringify({

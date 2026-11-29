@@ -53,7 +53,9 @@ async function boot() {
     box.append(table(["编号","入窑","硬度","色差","结论","检于"], rows.map((r)=>[r.编号,r.入窑编号,String(r.硬度),String(r.色差),chip(r.结论),r.检于])));
   }
   app.innerHTML="";
-  app.append(el("h2",{text:"出窑硬度贯验"}), form,
+  app.append(el("h2",{text:"出窑硬度贯验"}),
+    el("p",{className:"hint", text:"色差超窑规「最高色差」即入旁路匣并改态，禁在本页强绿；请改走旁路匣页「色差扫描闸」。"}),
+    form,
     el("div",{className:"row"},[
       el("button",{className:"btn primary", text:"提交贯验", onclick: async ()=>{
         try{
